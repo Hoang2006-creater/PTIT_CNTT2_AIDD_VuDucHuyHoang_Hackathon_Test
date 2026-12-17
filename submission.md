@@ -135,9 +135,92 @@ POST /api/stays/2/complete {"loyaltyCode":"PAW10"}
 
 | STT | Vị trí / Đoạn mã lỗi | Hậu quả khi chạy thực tế | Cách sửa đúng |
 |---|---|---|---|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
+| 1 | `backend/src/main/java/com/pawcare/service/StayService.java` — phương thức `cancelStay(Long stayId)` (dòng 9–11 trong `sample-agent.diff`): xoá kiểm tra `if (stay.getStatus() != StayStatus.BOOKED)` | Đơn đã `COMPLETED` vẫn bị huỷ ngược sang `CANCELLED` (mất doanh thu thực thu trong báo cáo ngày); đơn đã `CANCELLED` vẫn trả `200 OK` thay vì `409 Conflict`. Ví dụ: huỷ đơn #5 (`Max`, `COMPLETED`, `500,000 VND`) sẽ ghi đè thành `CANCELLED` và làm hụt 500,000 VND doanh thu ngày `2026-12-15`. | Giữ nguyên điều kiện chặn trước khi chuyển trạng thái: nếu `stay.getStatus() != StayStatus.BOOKED` thì ném `ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be cancelled")`. |
+| 2 | `backend/src/main/java/com/pawcare/service/StayService.java` — phương thức `rescheduleStay(Long stayId, String rawNewDate)` (dòng 27–30 trong `sample-agent.diff`): `stayRepository.countByCheckInDateAndStatus(newDate, StayStatus.BOOKED)` không lọc theo `kennelType` | Gộp chung sức chứa chuồng `SMALL` và `LARGE` vào cùng hạn mức 4 chỗ/ngày, dẫn tới từ chối oan (`409 Conflict`) loại chuồng vẫn còn chỗ trống. Ví dụ: ngày `2026-12-26` đã có 4 đơn `SMALL` (#6–#9) và `0/4` đơn `LARGE`; khi đổi lịch đơn #3 (`Lucky`, `LARGE`) sang `2026-12-26` sẽ bị chặn oan `409` dù chuồng `LARGE` còn trống cả 4 chỗ. | Đếm công suất theo đúng cặp `(newDate, stay.getKennelType())`: dùng `stayRepository.countByCheckInDateAndKennelTypeAndStatus(newDate, stay.getKennelType(), StayStatus.BOOKED)`. |
+| 3 | `backend/src/main/java/com/pawcare/service/StayService.java` — phương thức `rescheduleStay(Long stayId, String rawNewDate)` (dòng 32–35 trong `sample-agent.diff`): `long daysBefore = ChronoUnit.DAYS.between(stay.getCheckInDate(), newDate);` (đồng thời thiếu kiểm tra `newDate < today`, `newDate == oldDate`, `daysNotice < 0`) | Tính sai hoàn toàn phí đổi lịch vì dựa trên khoảng cách giữa ngày cũ và ngày mới thay vì từ `TODAY` đến ngày nhận chuồng cũ. Ví dụ (`TODAY = 2026-12-20`): đơn #3 (`Lucky`, ngày cũ `2026-12-20`, `500,000 VND`) dời sang `2026-12-26` có `daysNotice = 0` phải chịu phí 30% (`150,000 VND`), nhưng code lỗi tính `between(2026-12-20, 2026-12-26) = 6` -> thu `0 VND`; ngược lại đơn #1 (`Milo`, ngày cũ `2026-12-25`, `400,000 VND`) dời sang `2026-12-26` phải miễn phí (`daysNotice = 5`), nhưng code lỗi tính `= 1` -> thu oan 15% (`60,000 VND`). | Kiểm tra `newDate >= today` và `!newDate.equals(oldDate)` (`400`), tính `long daysNotice = ChronoUnit.DAYS.between(today, stay.getCheckInDate())`, chặn `daysNotice < 0` (`409`), rồi áp phí 0% (`>= 3`), 15% (`1..2`), 30% (`0`). |
+
+### Phân tích chi tiết 3 lỗi nghiêm trọng trong `sample-agent.diff`
+
+#### Lỗi 1: Xoá điều kiện kiểm tra trạng thái `BOOKED` khi huỷ đơn
+1. **Vị trí lỗi:** `backend/src/main/java/com/pawcare/service/StayService.java`, phương thức `cancelStay(Long stayId)`, dòng 9–11 của `sample-agent.diff`:
+   ```java
+   -    if (stay.getStatus() != StayStatus.BOOKED) {
+   -      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be cancelled");
+   -    }
+   ```
+2. **Quy tắc nghiệp vụ bị vi phạm:** Chỉ được phép huỷ đơn đang ở trạng thái `BOOKED`; mọi đơn đang ở trạng thái `CANCELLED` hoặc `COMPLETED` khi gọi `POST /api/stays/{id}/cancel` phải bị từ chối với HTTP `409 Conflict`.
+3. **Hậu quả thực tế:** Cho phép huỷ ngược đơn đã hoàn tất (`COMPLETED`) sang `CANCELLED`, làm sai lệch trạng thái lịch sử và làm hụt doanh thu thực thu trên báo cáo ngày; đồng thời gọi huỷ lại đơn đã `CANCELLED` vẫn trả `200 OK` thay vì `409 Conflict`.
+4. **Ví dụ cụ thể trên dữ liệu mẫu:**
+   - Gọi `POST /api/stays/5/cancel` đối với đơn **#5 (`Max`, `LARGE`, `2026-12-15`, `500,000 VND`, `COMPLETED`)**: hệ thống ghi đè trạng thái thành `CANCELLED` và trả `200 OK`, làm báo cáo ngày `2026-12-15` mất 500,000 VND doanh thu.
+   - Gọi `POST /api/stays/4/cancel` đối với đơn **#4 (`Kiki`, `CANCELLED`)**: trả `200 OK` thay vì `409 Conflict`.
+5. **Cách sửa đúng:** Giữ nguyên kiểm tra trạng thái trước khi lưu:
+   ```java
+   public Stay cancelStay(Long stayId) {
+     Stay stay = stayRepository.findById(stayId)
+         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Stay not found"));
+     if (stay.getStatus() != StayStatus.BOOKED) {
+       throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be cancelled");
+     }
+     stay.setStatus(StayStatus.CANCELLED);
+     return stayRepository.save(stay);
+   }
+   ```
+
+#### Lỗi 2: Kiểm tra sức chứa ngày mới không phân tách theo loại chuồng (`kennelType`)
+1. **Vị trí lỗi:** `backend/src/main/java/com/pawcare/service/StayService.java`, phương thức `rescheduleStay(Long stayId, String rawNewDate)`, dòng 27–30 của `sample-agent.diff`:
+   ```java
+   long usedCapacity = stayRepository.countByCheckInDateAndStatus(newDate, StayStatus.BOOKED);
+   if (usedCapacity >= MAX_CAPACITY_PER_TYPE) {
+     throw new ApiException(HttpStatus.CONFLICT, "New date is at full capacity");
+   }
+   ```
+2. **Quy tắc nghiệp vụ bị vi phạm:** Công suất tối đa `4` đơn `BOOKED` được tính **riêng cho từng loại chuồng** (`SMALL` tối đa 4 chỗ/ngày, `LARGE` tối đa 4 chỗ/ngày) trong cùng ngày nhận chuồng.
+3. **Hậu quả thực tế:** Hệ thống đếm gộp tất cả đơn `BOOKED` của cả `SMALL` và `LARGE` vào cùng giới hạn 4 chỗ. Khi một loại chuồng đã đủ 4 đơn (hoặc tổng hai loại đạt 4 đơn), mọi yêu cầu đổi lịch sang loại chuồng còn trống trong ngày đó đều bị từ chối oan với `409 Conflict`.
+4. **Ví dụ cụ thể trên dữ liệu mẫu:** Ngày **`2026-12-26`** đang có 4 đơn `SMALL` ở trạng thái `BOOKED` (#6 `Su`, #7 `Bi`, #8 `Na`, #9 `Xoai`) và **0/4** đơn `LARGE`. Khi đổi lịch đơn **#3 (`Lucky`, `LARGE`, `2026-12-20`)** sang `2026-12-26`, câu truy vấn lỗi trả về `usedCapacity = 4 >= 4` và ném `409 Conflict`, chặn oan đơn `LARGE` dù chuồng `LARGE` còn trống 4/4 chỗ.
+5. **Cách sửa đúng:** Lọc thêm điều kiện `stay.getKennelType()` khi kiểm tra sức chứa:
+   ```java
+   long usedCapacity = stayRepository.countByCheckInDateAndKennelTypeAndStatus(
+       newDate, stay.getKennelType(), StayStatus.BOOKED);
+   if (usedCapacity >= MAX_CAPACITY_PER_TYPE) {
+     throw new ApiException(HttpStatus.CONFLICT, "New date is at full capacity");
+   }
+   ```
+
+#### Lỗi 3: Tính sai công thức số ngày báo trước khi áp phí đổi lịch
+1. **Vị trí lỗi:** `backend/src/main/java/com/pawcare/service/StayService.java`, phương thức `rescheduleStay(Long stayId, String rawNewDate)`, dòng 32–35 của `sample-agent.diff`:
+   ```java
+   long daysBefore = ChronoUnit.DAYS.between(stay.getCheckInDate(), newDate);
+   int fee = 0;
+   if (daysBefore == 0) fee = (int) Math.round(stay.getTotalPrice() * 0.30);
+   else if (daysBefore >= 1 && daysBefore <= 2) fee = (int) Math.round(stay.getTotalPrice() * 0.15);
+   ```
+2. **Quy tắc nghiệp vụ bị vi phạm:** Số ngày báo trước phải tính từ ngày hệ thống `TODAY` (`PAWCARE_TODAY`) đến **ngày nhận chuồng cũ** (`daysNotice = ChronoUnit.DAYS.between(today, oldCheckInDate)`), không tính khoảng cách giữa ngày cũ và ngày mới; đồng thời phải chặn `newDate < today` (`400`), `newDate == oldDate` (`400`) và `daysNotice < 0` (`409`).
+3. **Hậu quả thực tế:** Sai hoàn toàn biểu phí đổi lịch (0% / 15% / 30%): khách đổi sát ngày chỉ cần chọn ngày mới cách xa `>= 3` ngày là né được phí 15%–30% (gây thất thoát doanh thu); ngược lại khách báo trước sớm `>= 3` ngày nhưng chỉ dời 1–2 ngày lại bị thu oan phí 15%; nếu đổi về ngày sớm hơn ngày cũ (`daysBefore < 0`) thì phí rơi về `0 VND`.
+4. **Ví dụ cụ thể trên dữ liệu mẫu (`TODAY = 2026-12-20`):**
+   - Đơn **#3 (`Lucky`, ngày cũ `2026-12-20`, `500,000 VND`)** đổi sang `2026-12-26`: đúng nghiệp vụ `daysNotice = between(2026-12-20, 2026-12-20) = 0` -> phí 30% = **`150,000 VND`**; nhưng code lỗi tính `between(2026-12-20, 2026-12-26) = 6` -> thu **`0 VND`** (thất thoát `150,000 VND`).
+   - Đơn **#1 (`Milo`, ngày cũ `2026-12-25`, `400,000 VND`)** đổi sang `2026-12-26`: đúng nghiệp vụ `daysNotice = between(2026-12-20, 2026-12-25) = 5` -> phí **`0 VND`**; nhưng code lỗi tính `between(2026-12-25, 2026-12-26) = 1` -> thu oan 15% = **`60,000 VND`**.
+5. **Cách sửa đúng:** Kiểm tra hợp lệ `newDate`, tính `daysNotice` từ `today` đến `stay.getCheckInDate()`, chặn `daysNotice < 0`, rồi tính phí:
+   ```java
+   LocalDate today = getToday();
+   if (newDate.isBefore(today)) {
+     throw new ApiException(HttpStatus.BAD_REQUEST, "newDate cannot be before TODAY");
+   }
+   if (newDate.equals(stay.getCheckInDate())) {
+     throw new ApiException(HttpStatus.BAD_REQUEST, "newDate must be different from current checkInDate");
+   }
+   long daysNotice = ChronoUnit.DAYS.between(today, stay.getCheckInDate());
+   if (daysNotice < 0) {
+     throw new ApiException(HttpStatus.CONFLICT, "Cannot reschedule a stay past its check-in date");
+   }
+   int fee = 0;
+   if (daysNotice == 0) {
+     fee = (int) Math.round(stay.getTotalPrice() * 0.30);
+   } else if (daysNotice <= 2) {
+     fee = (int) Math.round(stay.getTotalPrice() * 0.15);
+   }
+   ```
+
+*(Ghi chú thêm: ngoài 3 lỗi nghiêm trọng cốt lõi trên, dòng 41 của `sample-agent.diff` cũng chưa lưu lịch sử đổi lịch xuống DB và hardcode trả `List.of()`.)*
 
 ---
 

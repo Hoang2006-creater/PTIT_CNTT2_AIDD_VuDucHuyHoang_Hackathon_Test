@@ -1,11 +1,11 @@
 # PHIẾU NỘP BÀI – HACKATHON 01 (150 PHÚT)
 
 - **Mã đề:** 01
-- **Họ và tên:**
-- **Lớp:**
-- **Link repository GitHub:**
-- **Hệ điều hành:** (Windows / macOS)
-- **Phiên bản Java, Gradle, Node:**
+- **Họ và tên:** Vũ Đức Huy Hoàng
+- **Lớp:** PTIT CNTT2
+- **Link repository GitHub:** https://github.com/Hoang2006-creater/PTIT_CNTT2_AIDD_VuDucHuyHoang_Hackathon_Test
+- **Hệ điều hành:** Windows 11
+- **Phiên bản Java, Gradle, Node:** OpenJDK 17.0.21.1 (Temurin), Gradle 9.2.0, Node.js v22.18.0 (npm 10.9.3), MySQL 8.0.40
 
 ---
 
@@ -13,7 +13,10 @@
 Liệt kê đường dẫn các tệp quy ước, phân tích/đặc tả và kế hoạch bạn đã tạo trong repository:
 
 ```text
-(Ghi ngắn gọn tại đây)
+1. Quy ước dự án: AGENTS.md (commit trước code, kiểm chứng công nghệ, đặt tên tiếng Anh, API lỗi {"error":"..."}, không đọc/commit .env, không sửa sample-agent.diff và 9 đơn mẫu).
+2. Đặc tả kỹ thuật: docs/SPEC.md (đầy đủ 4 vấn đề: quy tắc nghiệp vụ, API contract, trường hợp biên, tiêu chí chấp nhận và phạm vi không thực hiện).
+3. Kế hoạch triển khai: docs/PLAN.md (11 task theo thứ tự phụ thuộc từ DB/Entity -> API từng vấn đề -> ghép nối React -> phản biện sample-agent.diff -> kiểm thử & bàn giao).
+4. Quy trình thực hiện: Khởi tạo Git -> tạo & duyệt AGENTS.md / SPEC.md / PLAN.md -> triển khai từng vấn đề (VĐ1 -> VĐ2 -> VĐ3 -> VĐ4) -> kiểm thử thật trên MySQL + Backend + Vite -> kiểm tra git diff --stat & commit sạch sau từng bước.
 ```
 
 ---
@@ -228,5 +231,34 @@ POST /api/stays/2/complete {"loyaltyCode":"PAW10"}
 Dán kết quả `git log --oneline`, `git diff --stat` (hoặc `git log --stat -n 3`), `git status` và kết quả `npm run build` ở `frontend/`:
 
 ```text
-(Dán kết quả tại đây)
+=== Backend Build (Gradle 9.2.0) ===
+gradle.bat build -x test --offline -> BUILD SUCCESSFUL (pawcare-backend-1.0.0.jar)
+
+=== Frontend Build (npm.cmd run build) ===
+vite v5.4.21 building for production...
+✓ 31 modules transformed.
+dist/index.html                   0.42 kB │ gzip:  0.29 kB
+dist/assets/index-CIXvXEWY.css    2.11 kB │ gzip:  0.84 kB
+dist/assets/index-Vs5CmXBr.js   155.95 kB │ gzip: 49.43 kB
+✓ built in 523ms
+
+=== Vite Dev Server & Proxy Check (5173 -> 8080) ===
+GET http://localhost:5173/ -> 200 OK
+GET http://localhost:5173/api/health -> 200 {"today":"2026-12-20","ok":true}
+GET http://localhost:5173/api/reports/daily?date=2026-12-29 -> 200 {"date":"2026-12-29","small":{"capacity":4,"used":0,"available":4},"large":{"capacity":4,"used":0,"available":4},"completedCount":1,"totalBaseRevenue":600000,"totalRescheduleFee":90000,"totalDiscount":60000,"totalRevenue":630000}
+Lưu ý QA trình duyệt: CHƯA KIỂM thao tác click trực tiếp trên Chrome (do Chrome chưa bật DevToolsActivePort); cần kiểm tra thủ công trên http://localhost:5173.
+
+=== Git Log (git log --oneline) ===
+5fa52ad docs: review three critical defects in sample agent diff
+f17f648 feat: implement checkout loyalty discounts and daily reports
+a75fb56 feat: implement rescheduling fees and persistent history
+4360556 feat: implement core stay management
+1a4b896 docs: define project rules specification and implementation plan
+2e9c4a7 chore: initialize pawcare starter kit
+
+=== Git Security & Diff Audit ===
+- git diff 2e9c4a7 HEAD -- sample-agent.diff: (rỗng - không bị chỉnh sửa)
+- Kiểm tra tệp cấm trong lịch sử Git (.env, backend/build/, backend/.gradle/, frontend/node_modules/): 0 kết quả (sạch)
+- Remote origin: https://github.com/Hoang2006-creater/PTIT_CNTT2_AIDD_VuDucHuyHoang_Hackathon_Test.git
+- git status --short: (working tree clean trước commit cuối)
 ```

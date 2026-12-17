@@ -176,7 +176,7 @@ T1 (Database & Entity)
 
 ---
 
-## Task 10: Phản biện mã agent (`sample-agent.diff`)
+## Task 10: Phản biện mã agent (`sample-agent.diff`) — [PASS]
 
 - **Phụ thuộc:** Task 5, Task 6 (đã đối chiếu với bản triển khai thật).
 - **Phạm vi:** Điền Mục 5 của `submission.md` dựa trên phân tích `sample-agent.diff` (tuyệt đối không sửa `sample-agent.diff`).
@@ -188,7 +188,7 @@ T1 (Database & Entity)
 
 ---
 
-## Task 11: Kiểm thử tổng thể, thu thập bằng chứng thật và bàn giao
+## Task 11: Kiểm thử tổng thể, thu thập bằng chứng thật và bàn giao — [API/BUILD/GIT PASS | BROWSER UI CHƯA KIỂM THỦ CÔNG]
 
 - **Phụ thuộc:** Task 1–10.
 - **Phạm vi:**

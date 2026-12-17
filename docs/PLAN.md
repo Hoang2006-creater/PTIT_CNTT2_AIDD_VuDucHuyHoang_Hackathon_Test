@@ -95,7 +95,7 @@ T1 (Database & Entity)
 
 ---
 
-## Task 5: Đổi lịch và tính phí (`POST /api/stays/{id}/reschedule`)
+## Task 5: Đổi lịch và tính phí (`POST /api/stays/{id}/reschedule`) — [PASS]
 
 - **Phụ thuộc:** Task 1, Task 4.
 - **Phạm vi:**
@@ -112,7 +112,7 @@ T1 (Database & Entity)
 
 ---
 
-## Task 6: Lưu lịch sử đổi lịch và API tra cứu (`GET /api/stays/{id}/reschedule-logs`)
+## Task 6: Lưu lịch sử đổi lịch và API tra cứu (`GET /api/stays/{id}/reschedule-logs`) — [PASS]
 
 - **Phụ thuộc:** Task 5.
 - **Phạm vi:**
@@ -163,8 +163,8 @@ T1 (Database & Entity)
 
 - **Phụ thuộc:** Task 2–8.
 - **Phạm vi:** `pawcare-clinic/frontend/src/App.jsx`, `pawcare-clinic/frontend/src/styles.css` (và tách helper API nếu cần, giữ gọn gàng).
-  - **Bước 9.1 (Vấn đề 1):** Ghép `GET /api/stays` (tải danh sách & lọc theo tên/trạng thái), `POST /api/stays` (tạo đơn), `POST /api/stays/{id}/cancel` (huỷ đơn).
-  - **Bước 9.2 (Vấn đề 2):** Thêm thao tác Đổi lịch (chọn `newDate` -> gọi `POST /api/stays/{id}/reschedule`) và Xem lịch sử đổi lịch (`GET /api/stays/{id}/reschedule-logs`).
+  - **Bước 9.1 (Vấn đề 1) — [PASS]:** Ghép `GET /api/stays` (tải danh sách & lọc theo tên/trạng thái), `POST /api/stays` (tạo đơn), `POST /api/stays/{id}/cancel` (huỷ đơn).
+  - **Bước 9.2 (Vấn đề 2) — [PASS]:** Thêm thao tác Đổi lịch (chọn `newDate` -> gọi `POST /api/stays/{id}/reschedule`) và Xem lịch sử đổi lịch (`GET /api/stays/{id}/history` & `/reschedule-logs`).
   - **Bước 9.3 (Vấn đề 3):** Thêm thao tác Hoàn tất đơn (nhập `voucherCode` tuỳ chọn -> gọi `POST /api/stays/{id}/complete`, hiển thị `discountAmount`/`finalPrice`) và ghép `GET /api/reports/daily?date=...` hiển thị công suất & doanh thu ngày.
 - **Tiêu chí hoàn thành:**
   - Không còn dữ liệu mock hay nút `notifyNotConnected`.

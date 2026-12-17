@@ -50,7 +50,43 @@ Dán đầu vào và kết quả chạy thực tế (cả ca thành công lẫn 
 Dán đầu vào và kết quả chạy thực tế (phí 0%, phí 15%, phí 30%, chặn lần 3, chặn đầy 4 chỗ cùng loại, lịch sử đổi):
 
 ```text
-(Dán kết quả tại đây)
+[0% fee - Stay #1 (old 2026-12-25, daysNotice=5)] POST /api/stays/1/reschedule {"newDate":"2026-12-28"}
+-> 200 {"stay":{"id":1,"petName":"Milo","checkInDate":"2026-12-28","nights":2,"totalPrice":400000,"rescheduleCount":1,"totalFee":0},"fee":0,"history":[{"id":1,"stayId":1,"oldCheckInDate":"2026-12-25","newCheckInDate":"2026-12-28","daysNotice":5,"fee":0,"rescheduledDate":"2026-12-20"}]}
+
+[15% fee - Stay #2 (old 2026-12-22, daysNotice=2)] POST /api/stays/2/reschedule {"newDate":"2026-12-29"}
+-> 200 {"stay":{"id":2,"petName":"Bong","checkInDate":"2026-12-29","nights":3,"totalPrice":600000,"rescheduleCount":1,"totalFee":90000},"fee":90000,"history":[{"id":2,"stayId":2,"oldCheckInDate":"2026-12-22","newCheckInDate":"2026-12-29","daysNotice":2,"fee":90000,"rescheduledDate":"2026-12-20"}]}
+
+[30% fee + LARGE available on full-SMALL date - Stay #3 (old 2026-12-20, daysNotice=0)] POST /api/stays/3/reschedule {"newDate":"2026-12-26"}
+-> 200 {"stay":{"id":3,"petName":"Lucky","kennelType":"LARGE","checkInDate":"2026-12-26","nights":2,"totalPrice":500000,"rescheduleCount":1,"totalFee":150000},"fee":150000,"history":[{"id":3,"stayId":3,"oldCheckInDate":"2026-12-20","newCheckInDate":"2026-12-26","daysNotice":0,"fee":150000,"rescheduledDate":"2026-12-20"}]}
+
+[2nd reschedule - Stay #1] POST /api/stays/1/reschedule {"newDate":"2026-12-30"}
+-> 200 {"stay":{"id":1,"checkInDate":"2026-12-30","rescheduleCount":2,"totalFee":0},"fee":0,"history":[...,{"id":4,"stayId":1,"oldCheckInDate":"2026-12-28","newCheckInDate":"2026-12-30","daysNotice":8,"fee":0,"rescheduledDate":"2026-12-20"}]}
+
+[3rd reschedule blocked - Stay #1] POST /api/stays/1/reschedule {"newDate":"2026-12-31"}
+-> 409 {"error":"Maximum reschedule limit (2) reached"}
+
+[Full SMALL capacity 2026-12-26 - Stay #2] POST /api/stays/2/reschedule {"newDate":"2026-12-26"}
+-> 409 {"error":"Kennel capacity is full for SMALL on 2026-12-26"}
+
+[Same date - Stay #2] POST /api/stays/2/reschedule {"newDate":"2026-12-29"} -> 400 {"error":"newDate must be different from current checkInDate"}
+[Before TODAY - Stay #2] POST /api/stays/2/reschedule {"newDate":"2026-12-19"} -> 400 {"error":"newDate cannot be before TODAY (2026-12-20)"}
+[Invalid calendar date] POST /api/stays/2/reschedule {"newDate":"2026-02-31"} -> 400 {"error":"newDate must be a valid calendar date in YYYY-MM-DD format"}
+[CANCELLED stay #4] POST /api/stays/4/reschedule {"newDate":"2026-12-29"} -> 409 {"error":"Only BOOKED stays can be rescheduled"}
+[COMPLETED stay #5] POST /api/stays/5/reschedule {"newDate":"2026-12-29"} -> 409 {"error":"Only BOOKED stays can be rescheduled"}
+[Non-existent #999] POST /api/stays/999/reschedule {"newDate":"2026-12-29"} -> 404 {"error":"Stay not found"}
+
+[Cumulative fee - Temp Stay #16 (SMALL, 2 nights, 400000)]
+- 1st (2026-12-21 -> 2026-12-22, daysNotice=1): 200 fee=60000, totalFee=60000
+- 2nd (2026-12-22 -> 2026-12-28, daysNotice=2): 200 fee=60000, totalFee=120000
+- GET /api/stays/16/history -> 200 (2 bản ghi: id=5 fee=60000, id=6 fee=60000)
+
+[Past check-in date (daysNotice=-4 with TODAY=2026-12-25) - Temp Stay #17 (checkInDate=2026-12-21)]
+POST /api/stays/17/reschedule {"newDate":"2026-12-28"} -> 409 {"error":"Cannot reschedule a stay whose check-in date has already passed"}
+
+[History persists after Backend restart]
+- GET /api/stays/1/history -> 200 (2 bản ghi #1, #4 còn nguyên trong MySQL)
+- GET /api/stays/2/history -> 200 (1 bản ghi #2 fee=90000 còn nguyên trong MySQL)
+- GET /api/stays/3/history -> 200 (1 bản ghi #3 fee=150000 còn nguyên trong MySQL)
 ```
 
 ---

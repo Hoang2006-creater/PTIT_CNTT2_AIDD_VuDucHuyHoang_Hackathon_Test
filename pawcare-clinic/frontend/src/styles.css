@@ -45,3 +45,16 @@ th { background: #f1f5f9; }
 .banner { padding: 10px; border-radius: 6px; margin-bottom: 12px; }
 .banner.ok { background: #dcfce7; color: #166534; }
 .banner.err { background: #fee2e2; color: #991b1b; }
+.estimate-row { margin-top: 10px; font-size: 14px; color: #334155; }
+.action-group { display: flex; gap: 6px; flex-wrap: wrap; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+.status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.status-booked { background: #dbeafe; color: #1d4ed8; }
+.status-cancelled { background: #fee2e2; color: #b91c1c; }
+.status-completed { background: #dcfce7; color: #15803d; }

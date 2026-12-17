@@ -23,7 +23,7 @@ T1 (Database & Entity)
 
 ---
 
-## Task 1: Database, Entity, Repository và hạ tầng xử lý lỗi
+## Task 1: Database, Entity, Repository và hạ tầng xử lý lỗi — [PASS]
 
 - **Phụ thuộc:** Không (nền tảng cho toàn bộ Backend).
 - **Phạm vi:**
@@ -46,7 +46,7 @@ T1 (Database & Entity)
 
 ---
 
-## Task 2: Danh sách và lọc đơn lưu trú (`GET /api/stays`)
+## Task 2: Danh sách và lọc đơn lưu trú (`GET /api/stays`) — [PASS]
 
 - **Phụ thuộc:** Task 1.
 - **Phạm vi:**
@@ -63,7 +63,7 @@ T1 (Database & Entity)
 
 ---
 
-## Task 3: Tạo đơn lưu trú mới (`POST /api/stays`)
+## Task 3: Tạo đơn lưu trú mới (`POST /api/stays`) — [PASS]
 
 - **Phụ thuộc:** Task 1, Task 2.
 - **Phạm vi:**
@@ -80,7 +80,7 @@ T1 (Database & Entity)
 
 ---
 
-## Task 4: Huỷ đơn lưu trú (`POST /api/stays/{id}/cancel`)
+## Task 4: Huỷ đơn lưu trú (`POST /api/stays/{id}/cancel`) — [PASS]
 
 - **Phụ thuộc:** Task 1, Task 2.
 - **Phạm vi:**

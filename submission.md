@@ -95,7 +95,38 @@ POST /api/stays/17/reschedule {"newDate":"2026-12-28"} -> 409 {"error":"Cannot r
 Dán đầu vào và kết quả chạy thực tế (hoàn tất đơn #2 có PAW10, từ chối mã sai/đơn 1 đêm, báo cáo ngày 2026-12-29 & 2026-12-26):
 
 ```text
-(Dán kết quả tại đây)
+[Complete Stay #2 (Bong, 3 nights, 600000, totalFee=90000) with PAW10]
+POST /api/stays/2/complete {"loyaltyCode":"PAW10"}
+-> 200 {"id":2,"petName":"Bong","checkInDate":"2026-12-29","nights":3,"totalPrice":600000,"status":"COMPLETED","rescheduleCount":1,"totalFee":90000,"discount":60000,"finalAmount":630000}
+
+[Post-COMPLETED guards on Stay #2]
+- POST /api/stays/2/complete {"loyaltyCode":"PAW10"} -> 409 {"error":"Only BOOKED stays can be completed"}
+- POST /api/stays/2/cancel -> 409 {"error":"Only BOOKED stays can be cancelled"}
+- POST /api/stays/2/reschedule {"newDate":"2026-12-31"} -> 409 {"error":"Only BOOKED stays can be rescheduled"}
+
+[Status & ID guards]
+- POST /api/stays/4/complete {} (CANCELLED) -> 409 {"error":"Only BOOKED stays can be completed"}
+- POST /api/stays/999/complete {} -> 404 {"error":"Stay not found"}
+
+[Loyalty code validation]
+- PAW10 on 1-night stay #6 (Su): POST /api/stays/6/complete {"loyaltyCode":"PAW10"} -> 400 {"error":"Loyalty code PAW10 requires at least 2 nights"}
+- Invalid code SALE50 on Stay #1: POST /api/stays/1/complete {"loyaltyCode":"SALE50"} -> 400 {"error":"Invalid loyalty code: SALE50"}
+
+[Checkout variations on 2026-12-30]
+- No loyalty code (#18, SMALL, 2 nights, 400000): POST /api/stays/18/complete {} -> 200 discount=0, finalAmount=400000
+- 2-night PAW10 (#19, SMALL, 2 nights, 400000): POST /api/stays/19/complete {"loyaltyCode":"PAW10"} -> 200 discount=40000, finalAmount=360000
+- 100000 VND cap (#20, LARGE, 6 nights, 1500000): POST /api/stays/20/complete {"loyaltyCode":"PAW10"} -> 200 discount=100000, finalAmount=1400000
+
+[Daily Reports]
+- GET /api/reports/daily?date=2026-12-26 -> 200 {"date":"2026-12-26","small":{"capacity":4,"used":4,"available":0},"large":{"capacity":4,"used":1,"available":3},"completedCount":0,"totalBaseRevenue":0,"totalRescheduleFee":0,"totalDiscount":0,"totalRevenue":0}
+- GET /api/reports/daily?date=2026-12-29 -> 200 {"date":"2026-12-29","small":{"capacity":4,"used":0,"available":4},"large":{"capacity":4,"used":0,"available":4},"completedCount":1,"totalBaseRevenue":600000,"totalRescheduleFee":90000,"totalDiscount":60000,"totalRevenue":630000}
+- GET /api/reports/daily?date=2026-12-30 -> 200 {"date":"2026-12-30","small":{"capacity":4,"used":1,"available":3},"large":{"capacity":4,"used":0,"available":4},"completedCount":3,"totalBaseRevenue":2300000,"totalRescheduleFee":0,"totalDiscount":140000,"totalRevenue":2160000}
+- GET /api/reports/daily?date=2027-01-05 (no data) -> 200 {"date":"2027-01-05","small":{"capacity":4,"used":0,"available":4},"large":{"capacity":4,"used":0,"available":4},"completedCount":0,"totalBaseRevenue":0,"totalRescheduleFee":0,"totalDiscount":0,"totalRevenue":0}
+
+[Daily Report invalid dates]
+- GET /api/reports/daily (missing) -> 400 {"error":"date is required"}
+- GET /api/reports/daily?date=26-12-2026 -> 400 {"error":"date must be a valid calendar date in YYYY-MM-DD format"}
+- GET /api/reports/daily?date=2026-02-31 -> 400 {"error":"date must be a valid calendar date in YYYY-MM-DD format"}
 ```
 
 ---

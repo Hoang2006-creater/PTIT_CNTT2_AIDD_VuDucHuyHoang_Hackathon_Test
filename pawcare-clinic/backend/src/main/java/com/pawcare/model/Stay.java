@@ -47,6 +47,12 @@ public class Stay {
   @Column(name = "total_fee", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
   private Integer totalFee = 0;
 
+  @Column(name = "discount", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+  private Integer discount = 0;
+
+  @Column(name = "final_amount")
+  private Integer finalAmount;
+
   public Stay() {}
 
   public Long getId() {
@@ -127,5 +133,21 @@ public class Stay {
 
   public void setTotalFee(Integer totalFee) {
     this.totalFee = totalFee == null ? 0 : totalFee;
+  }
+
+  public Integer getDiscount() {
+    return discount == null ? 0 : discount;
+  }
+
+  public void setDiscount(Integer discount) {
+    this.discount = discount == null ? 0 : discount;
+  }
+
+  public Integer getFinalAmount() {
+    return finalAmount;
+  }
+
+  public void setFinalAmount(Integer finalAmount) {
+    this.finalAmount = finalAmount;
   }
 }

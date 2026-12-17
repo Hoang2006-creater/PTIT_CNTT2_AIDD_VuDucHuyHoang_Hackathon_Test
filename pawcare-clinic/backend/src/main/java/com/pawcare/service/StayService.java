@@ -1,6 +1,8 @@
 package com.pawcare.service;
 
+import com.pawcare.dto.CompleteStayRequest;
 import com.pawcare.dto.CreateStayRequest;
+import com.pawcare.dto.DailyReportResponse;
 import com.pawcare.dto.RescheduleRequest;
 import com.pawcare.dto.RescheduleResponse;
 import com.pawcare.exception.ApiException;
@@ -26,6 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class StayService {
   public static final int MAX_CAPACITY_PER_TYPE = 4;
   public static final int MAX_RESCHEDULES = 2;
+  public static final String LOYALTY_CODE_PAW10 = "PAW10";
+  public static final int MIN_NIGHTS_FOR_PAW10 = 2;
+  public static final int MAX_PAW10_DISCOUNT = 100_000;
   private static final int MIN_NIGHTS = 1;
   private static final int MAX_NIGHTS = 30;
   private static final DateTimeFormatter STRICT_DATE_FORMATTER =
@@ -112,6 +117,7 @@ public class StayService {
     stay.setStatus(StayStatus.BOOKED);
     stay.setRescheduleCount(0);
     stay.setTotalFee(0);
+    stay.setDiscount(0);
 
     return stayRepository.save(stay);
   }
@@ -196,6 +202,84 @@ public class StayService {
       throw new ApiException(HttpStatus.NOT_FOUND, "Stay not found");
     }
     return rescheduleHistoryRepository.findByStay_IdOrderByIdAsc(stayId);
+  }
+
+  @Transactional
+  public Stay completeStay(Long stayId, CompleteStayRequest request) {
+    Stay stay =
+        stayRepository
+            .findById(stayId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Stay not found"));
+
+    if (stay.getStatus() != StayStatus.BOOKED) {
+      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be completed");
+    }
+
+    String rawCode = request == null ? null : request.getLoyaltyCode();
+    String trimmedCode = rawCode == null ? "" : rawCode.trim();
+
+    int discount = 0;
+    if (!trimmedCode.isEmpty()) {
+      if (!LOYALTY_CODE_PAW10.equalsIgnoreCase(trimmedCode)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid loyalty code: " + trimmedCode);
+      }
+      if (stay.getNights() < MIN_NIGHTS_FOR_PAW10) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Loyalty code PAW10 requires at least 2 nights");
+      }
+      int rawDiscount = (stay.getTotalPrice() * 10 + 50) / 100;
+      discount = Math.min(rawDiscount, MAX_PAW10_DISCOUNT);
+    }
+
+    int finalAmount = stay.getTotalPrice() + stay.getTotalFee() - discount;
+
+    stay.setDiscount(discount);
+    stay.setFinalAmount(finalAmount);
+    stay.setStatus(StayStatus.COMPLETED);
+    return stayRepository.save(stay);
+  }
+
+  public DailyReportResponse getDailyReport(String rawDate) {
+    LocalDate reportDate = parseStrictDate(rawDate, "date");
+
+    int smallUsed =
+        (int)
+            stayRepository.countByCheckInDateAndKennelTypeAndStatus(
+                reportDate, KennelType.SMALL, StayStatus.BOOKED);
+    int largeUsed =
+        (int)
+            stayRepository.countByCheckInDateAndKennelTypeAndStatus(
+                reportDate, KennelType.LARGE, StayStatus.BOOKED);
+
+    List<Stay> completedStays =
+        stayRepository.findByCheckInDateAndStatus(reportDate, StayStatus.COMPLETED);
+
+    int totalBaseRevenue = 0;
+    int totalRescheduleFee = 0;
+    int totalDiscount = 0;
+    int totalRevenue = 0;
+
+    for (Stay stay : completedStays) {
+      int base = stay.getTotalPrice();
+      int fee = stay.getTotalFee();
+      int discount = stay.getDiscount();
+      int finalAmt =
+          stay.getFinalAmount() != null ? stay.getFinalAmount() : (base + fee - discount);
+      totalBaseRevenue += base;
+      totalRescheduleFee += fee;
+      totalDiscount += discount;
+      totalRevenue += finalAmt;
+    }
+
+    return new DailyReportResponse(
+        reportDate,
+        new DailyReportResponse.KennelCapacity(MAX_CAPACITY_PER_TYPE, smallUsed),
+        new DailyReportResponse.KennelCapacity(MAX_CAPACITY_PER_TYPE, largeUsed),
+        completedStays.size(),
+        totalBaseRevenue,
+        totalRescheduleFee,
+        totalDiscount,
+        totalRevenue);
   }
 
   private int calculateRescheduleFee(int totalPrice, long daysNotice) {
